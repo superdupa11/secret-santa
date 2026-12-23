@@ -4,63 +4,85 @@ A small web app. You list who's in the exchange and who can't draw whom. It draw
 
 Santas can also **ask the person they drew questions by email**, without giving themselves away. They reply to their match email, and the app passes the question on from its own address. The answer comes back the same way. Nobody visits a website for this: it all happens in email, and the app only makes outgoing connections, so it runs fine on a home server.
 
-It uses only Python's standard library, so there's nothing to install.
+It uses only Python's standard library and runs as one small Docker container. It needs a [Mailtrap](https://mailtrap.io) account to send email.
 
-## Run it on Unraid (for the whole exchange)
+## Run it with Docker
 
-The relay has to be running for as long as people might ask questions, so it lives in a container on the server:
+The relay has to keep running for as long as people might ask questions, so run it somewhere that stays on, like a home server.
 
-```bash
-./deploy-unraid.sh              # copy the code, build the image, (re)start the container
-./deploy-unraid.sh --push-env   # same, and replace the server's settings with this folder's .env
-./deploy-unraid.sh --stop       # stop it once the exchange is over (the saved draw stays on disk)
-```
+1. Make a settings file named `.env`: copy [.env.example](.env.example) and fill it in (see [Settings](#settings)). Left empty, it's a dry run that sends nothing, which is a fine way to look around first.
+2. Start it:
 
-First put your server's details in `deploy.local`, next to the script. Git ignores that file, so they stay on this machine:
+   ```bash
+   docker run -d --name secret-santa --restart unless-stopped \
+     -p 8765:8765 --env-file .env -v secret-santa-data:/data \
+     ghcr.io/superdupa11/secret-santa:latest
+   ```
 
-```bash
-SANTA_IP=192.168.1.50                  # required: the container's own address on the network
-UNRAID_HOST=unraid                     # the server's ssh name (an entry in ~/.ssh/config); unraid by default
-SANTA_DIR=/mnt/user/appdata/SecretSanta   # where it keeps everything; this is the default
-SANTA_NETWORK=br0                      # the Docker network; br0 by default
-SANTA_TZ=America/New_York              # the time zone reminders follow; UTC by default
-```
+   Or, in a copy of this repo, `docker compose up -d` does the same with [compose.yaml](compose.yaml).
+3. Open `http://<the machine's address>:8765`.
 
-It runs as `secret-santa` at **http://SANTA_IP:8765** and restarts unless you stop it. On the server, everything is in `SANTA_DIR`:
+The saved draw lives in the `secret-santa-data` volume, so it survives updates. To update, pull the new image and start the container again: `docker compose pull && docker compose up -d`, or with plain Docker, `docker pull` the image, `docker rm -f secret-santa`, and rerun the command above.
 
-| Path | What it is |
-| --- | --- |
-| `secret-santa.env` | The settings below. The first deploy copies `.env` here; edit it on the server after that, then rerun the deploy. |
-| `data/state.dat` | The saved draw. |
-| `src/` | The code the image is built from. |
+The image is built for amd64 and arm64. To build it yourself instead: `docker build -t secret-santa .`
 
-`ADMIN_PASSWORD` in the settings puts a password on the page (any user name). Set it: on the server the page is up for weeks.
+The container runs as user 99, group 100 (`nobody:users` on Unraid). A named volume, like the one above, just works. To keep the draw in a folder on the host instead, run `chown 99:100` on that folder before mounting it at `/data`. If the app can't save there, it stops and its log (`docker logs secret-santa`) says so.
 
-## Run it on this Mac
+**Set `ADMIN_PASSWORD`.** The page stays up for the whole exchange, and without a password, anyone who can reach it can draw again.
+
+## Run it on Unraid
+
+1. **Make its folder.** In the Unraid terminal:
+   ```bash
+   mkdir -p /mnt/user/appdata/secret-santa && chown 99:100 /mnt/user/appdata/secret-santa
+   ```
+2. On the **Docker** tab, click **Add Container** and fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `secret-santa` |
+   | Repository | `ghcr.io/superdupa11/secret-santa:latest` |
+   | Network Type | `Bridge`, or `Custom: br0` to give it its own address on your network |
+   | WebUI | `http://[IP]:[PORT:8765]/` |
+   | Icon URL | `https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f381.png` |
+
+3. Use **Add another Path, Port, Variable, Label or Device** for each of these:
+   - **Path:** container path `/data`, host path `/mnt/user/appdata/secret-santa`.
+   - **Port** (Bridge only): container port `8765`, host port `8765`, or any free one.
+   - **Variable**, one per setting: the key is the setting's name, like `MAILTRAP_API_TOKEN`. Add at least `MAILTRAP_API_TOKEN`, `MAILTRAP_FROM_EMAIL`, `ADMIN_PASSWORD` and `TZ`, plus the `MAILTRAP_INBOUND_…` ones for questions and wish lists.
+
+     Or keep the settings out of the template: save them as `secret-santa.env` in the folder from step 1 (`chown 99:100` and `chmod 600` it), and add just one Variable, `ENV_FILE`, set to `/data/secret-santa.env`.
+4. Click **Apply**, then open it with **WebUI** in the container's menu.
+
+To update, use **Force Update** in the container's menu (in Advanced View) or the update link the Docker tab shows when a new image is out. The saved draw stays in the folder.
+
+## Run it without Docker
 
 ```bash
 python3 test_santa.py          # optional; sends nothing
 python3 app.py
 ```
 
-Then open http://127.0.0.1:8765. From a phone on the same Wi-Fi, start it with `HOST=0.0.0.0 python3 app.py` and use the Mac's address.
+Then open http://127.0.0.1:8765. It reads `.env` from its own folder and saves the draw in `data/`. To open it from a phone on the same Wi-Fi, start it with `HOST=0.0.0.0 python3 app.py` and use the computer's address.
 
 ## Settings
 
-Set these in the environment, or as `KEY=value` lines in `.env` (on the server: `secret-santa.env`). Anything set in the shell wins over the file.
+Set these as environment variables (`--env-file`, `-e`, or Unraid's Variables) or as `KEY=value` lines in `.env`. Anything already in the environment wins over the file.
 
 | Setting | What it does |
 | --- | --- |
 | `MAILTRAP_API_TOKEN`, `MAILTRAP_FROM_EMAIL` | Sending. Without both, it's a dry run: it draws and checks but sends nothing. |
-| `MAILTRAP_INBOX_ID` | Send to that Mailtrap test inbox instead of to people. Leave it out for real email. |
+| `MAILTRAP_INBOX_ID` | Send to that Mailtrap sandbox inbox instead of to people. Leave it out for real email. |
 | `MAILTRAP_FROM_NAME` | Optional; "Secret Santa" by default. |
 | `MAILTRAP_INBOUND_INBOX_ID`, `MAILTRAP_INBOUND_ADDRESS` | Turn the question relay on (see below). |
 | `MAILTRAP_INBOUND_TOKEN` | Optional: a Mailtrap token for the inbound inbox, if `MAILTRAP_API_TOKEN` can't read it. |
 | `RELAY_POLL_SECONDS` | How often to check for replies; 60 by default. |
-| `ADMIN_PASSWORD` | Optional password for the page. |
-| `DATA_DIR` | Where the draw is saved; `data/` here, `/data` in the container. |
+| `ADMIN_PASSWORD` | A password for the page (any user name). |
+| `TZ` | The time zone wish list reminders follow, such as `America/New_York`. UTC by default in Docker; the computer's own otherwise. |
+| `ENV_FILE` | Read the settings from this file instead of `.env`. |
+| `DATA_DIR` | Where the draw is saved; `data/` without Docker, `/data` in the container. |
 
-With a real sending key in `.env`, the app sends **real email** from `MAILTRAP_FROM_EMAIL`, an address on a domain you've verified in Mailtrap. The badge at the top of the page shows the mode.
+For real email, add a sending domain in Mailtrap and verify it (Mailtrap lists the DNS records to add), then make an API token that can send from it. The app then sends **real email** from `MAILTRAP_FROM_EMAIL`, an address on that domain. The badge at the top of the page shows the mode. To try it out first, set `MAILTRAP_INBOX_ID` to a Mailtrap sandbox inbox and every email lands there instead.
 
 ## Questions by email
 
@@ -73,11 +95,11 @@ With a real sending key in `.env`, the app sends **real email** from `MAILTRAP_F
    MAILTRAP_INBOUND_ADDRESS=secret-santa-1a2b3c4d@inbound-mailtrap.io
    ```
    The id is the number in the inbox's URL in Mailtrap. If the sending token can't read the inbox (the page says "Mailtrap inbound said 403"), make a token that can and set it as `MAILTRAP_INBOUND_TOKEN`.
-3. Restart the app (on the server: rerun `./deploy-unraid.sh`).
+3. Restart the container (or the app), so it reads the new settings.
 4. Check it, before you draw. This emails the relay's own inbox once, reads it back and deletes it, so nobody else gets anything:
    ```bash
-   ssh <server> docker exec secret-santa python app.py --check-relay  # on the server
-   python3 app.py --check-relay                                       # on this Mac
+   docker exec secret-santa python app.py --check-relay    # in Docker (on Unraid, in its terminal)
+   python3 app.py --check-relay                            # without Docker
    ```
 5. **Draw after that.** Only emails sent with the relay on can be replied to, so a draw from before it was on needs a new draw (and everyone gets a new match).
 
@@ -118,7 +140,7 @@ Tick **Ask everyone for a wish list by email** before drawing (it needs the ques
 - **Prices and links:** a price ("$25", "about $30", "$20-30", "40 dollars") and a link typed with an idea are kept with it, on the same line or on the line under it. Santas see the price next to the idea and the link as "See it on amazon.com"; long links are kept whole. Typing an idea that's already on the list, with a price or link this time, adds them to it. When the event has a budget, ideas priced above it are marked "over budget", and the person is told which ones.
 - Each Santa gets their match's list by email once it has gone 10 minutes without a change, so a burst of edits makes one email. Ideas added since the Santa last saw the list are marked NEW. Nobody else sees a list.
 - **The latest list on demand:** every email to a Santa (the match email, list updates, answers, "your question was sent") has a **Get the latest wish list** button. It opens a short email to the relay that they just send, and the list comes right back. Replying "list" to any of those emails does the same.
-- Anyone with fewer than the number of ideas you set is reminded every few days, up to the number of times you set. Reminders only go out between 9am and 8pm (in the container's time zone, `SANTA_TZ`). **Remind now**, under the result, reminds everyone who's short straight away.
+- Anyone with fewer than the number of ideas you set is reminded every few days, up to the number of times you set. Reminders only go out between 9am and 8pm (in the time zone `TZ` sets). **Remind now**, under the result, reminds everyone who's short straight away.
 - The result table shows each person's idea count and reminders, but never what's on a list. You can change the reminder settings after the draw; they apply to the saved draw right away. Set the number of ideas to 0 to stop reminders.
 
 The "Gift ideas" you can type next to each person is separate: it still goes in their Santa's match email.
@@ -153,4 +175,6 @@ The page lists each person's email status. **Retry** sends the same match again,
 | `store.py` | Saving the draw, scrambled |
 | `index.html` | The page. It saves what you type in the browser, so a reload keeps it. |
 | `test_santa.py` | Tests, using fakes in place of Mailtrap |
-| `Dockerfile`, `deploy-unraid.sh` | The container, and building and running it on the Unraid server |
+| `Dockerfile`, `compose.yaml` | The container image, and running it with Docker Compose |
+| `.env.example` | Every setting, to copy to `.env` |
+| `.github/workflows/docker.yml` | Runs the tests, then builds the image and publishes it to `ghcr.io` on each push to `main` |

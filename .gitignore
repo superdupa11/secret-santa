@@ -1,11 +1,13 @@
 # Mailtrap keys and the admin password: never commit
 .env
 .env.*
+!.env.example
 *.env
 *.bak-*
 
-# This server's address, folder and time zone, for deploy-unraid.sh
+# My own server deploy (its address, folder and time zone): kept on this machine only
 deploy.local
+deploy-unraid.sh
 
 # Saved draws (scrambled, but still private)
 data/

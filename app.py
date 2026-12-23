@@ -675,14 +675,37 @@ def check_relay(app: App, wait: float = 120.0, sleep=time.sleep) -> int:
     return 0
 
 
+def data_dir_problem(data_dir: Path) -> str | None:
+    """Why the draw can't be saved in data_dir, with the fix; None when it can."""
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        probe = data_dir / f".write-test-{os.getpid()}"
+        probe.write_text("")
+        probe.unlink()
+        return None
+    except OSError as err:
+        problem = f"Can't save the draw in {data_dir}: {err.strerror or err}."
+        if not hasattr(os, "getuid"):
+            return f"{problem}\nGive the user running the app write access to it."
+        uid, gid = os.getuid(), os.getgid()
+        return (f"{problem}\nThe app runs as user {uid}, group {gid}, so give it the folder:\n"
+                f"  chown {uid}:{gid} <the folder>   (in Docker: the folder on the host mounted at {data_dir})")
+
+
 def main() -> None:
     env_file = Path(os.environ.get("ENV_FILE") or HERE / ".env")
     loaded = load_env_file(env_file)
+    if "TZ" in loaded and hasattr(time, "tzset"):
+        time.tzset()  # a TZ from the file sets the hours wish list reminders go out in
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8765"))
     data_dir = Path(os.environ.get("DATA_DIR") or HERE / "data")
     if loaded:
         print(f"Read from {env_file.name}: {', '.join(loaded)}")
+    problem = data_dir_problem(data_dir)
+    if problem:
+        print(problem, flush=True)
+        raise SystemExit(1)
     app = App(config=mailer.MailConfig.from_env(), relay_config=relay.RelayConfig.from_env(),
               store=Store(data_dir / "state.dat"), admin_password=os.environ.get("ADMIN_PASSWORD", ""))
     if "--check-relay" in sys.argv[1:]:

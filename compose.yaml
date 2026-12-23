@@ -1,0 +1,16 @@
+# docker compose up -d   starts it at http://<this machine>:8765
+# Settings come from .env (copy .env.example). The saved draw lives in the secret-santa-data volume.
+services:
+  secret-santa:
+    image: ghcr.io/superdupa11/secret-santa:latest
+    build: .  # used when the image can't be pulled, or with docker compose build
+    container_name: secret-santa
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    env_file: .env
+    volumes:
+      - secret-santa-data:/data
+
+volumes:
+  secret-santa-data:

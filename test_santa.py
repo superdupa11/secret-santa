@@ -250,6 +250,27 @@ class EnvFileTests(unittest.TestCase):
         self.assertEqual(santa_app.load_env_file(Path("/nonexistent/.env"), {}), [])
 
 
+class DataDirTests(unittest.TestCase):
+    def test_a_folder_it_can_write_is_fine_and_made_if_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "data"
+            self.assertIsNone(santa_app.data_dir_problem(folder))
+            self.assertEqual(list(folder.iterdir()), [])  # the write test leaves nothing behind
+
+    @unittest.skipIf(not hasattr(santa_app.os, "getuid") or santa_app.os.getuid() == 0, "root can write anywhere")
+    def test_a_folder_it_cant_write_says_how_to_fix_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "data"
+            folder.mkdir()
+            folder.chmod(0o500)
+            try:
+                problem = santa_app.data_dir_problem(folder)
+            finally:
+                folder.chmod(0o700)
+        self.assertIn(f"Can't save the draw in {folder}", problem)
+        self.assertIn(f"chown {santa_app.os.getuid()}:{santa_app.os.getgid()} <the folder>", problem)
+
+
 class FakeSender:
     """Stands in for mailer.send and remembers who was told what."""
 
