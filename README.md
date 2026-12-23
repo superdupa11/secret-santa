@@ -23,6 +23,8 @@ It uses only Python's standard library and runs as one small Docker container. I
 
 ![Three emails at phone width: Ann's match email naming Finn, with his wish list so far; Finn's wish list request, with examples of how to reply; and Finn's updated list arriving at Ann, with two new ideas marked and one over the budget](docs/screenshots/emails.png)
 
+There are more examples under [Questions by email](#questions-by-email) and [Wish lists](#wish-lists).
+
 ## Run it with Docker
 
 The relay has to keep running for as long as people might ask questions, so run it somewhere that stays on, like a home server.
@@ -124,10 +126,12 @@ The page's "Questions by email" section shows whether it's on, when it last chec
 
 ### What people see
 
-- The match email says who they drew, as before, plus "Questions for Ben? Reply to this email."
-- **Ann replies** with a question. Ben gets "Your Secret Santa asks: …" from the app's address, and Ann gets a copy of exactly what Ben saw.
-- **Ben replies** to that. Ann gets "Your match answered: …".
+- The match email says who they drew, as before, plus "Questions for Finn? Reply to this email."
+- **Ann replies** with a question. Finn gets "Your Secret Santa asks: …" from the app's address, and Ann gets a copy of exactly what Finn saw.
+- **Finn replies** to that. Ann gets "Your match answered: …".
 - They can keep going back and forth by replying.
+
+![Three question emails: Finn gets "Your Secret Santa asks: What's your favourite Lego theme?" from the app's address; Ann gets Finn's answer, "Space! Anything with a rocket or a moon base."; and a question from Ann with a phone number in it comes back to her unsent, with the reason](docs/screenshots/emails-questions.png)
 
 ### Trying it out
 
@@ -152,6 +156,8 @@ To test it on yourself, draw with three made-up people who all have your own ema
 ## Wish lists
 
 Tick **Ask everyone for a wish list by email** before drawing (it needs the question relay). Then:
+
+![Three wish list emails: Finn adds two ideas and gets his numbered list back, with the $50 Lego orchid marked over the $30 budget; Finn replies "remove 3" and the idea comes off; and Dan, with 1 idea of the 3 asked for, gets a reminder. Each ends with a How to reply box of examples](docs/screenshots/emails-lists.png)
 
 - Along with their match, each person gets a "your wish list" email. They reply with gift ideas, one per line (bullets are fine), and can reply again any time to add more. "remove 2" (or "remove 4 from the list", or "remove new bike") takes an idea off, and "clear" starts over. A "remove" that matches nothing, or more than one idea, gets a note back instead of being saved as an idea. Each reply gets their list back, numbered, so they can see how it was read. The wish list emails, reminders and confirmations end with a **How to reply** box: an example for adding ideas (with a price and link), adding a price or link to an idea already there, removing by number or name, starting over, and seeing the list. Emails to a Santa (the match email and their match's list) have one for asking a question and getting the latest list.
 - **Prices and links:** a price ("$25", "about $30", "$20-30", "40 dollars") and a link typed with an idea are kept with it, on the same line or on the line under it. Santas see the price next to the idea and the link as "See it on amazon.com"; long links are kept whole. Typing an idea that's already on the list, with a price or link this time, adds them to it. When the event has a budget, ideas priced above it are marked "over budget", and the person is told which ones.
