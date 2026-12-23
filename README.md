@@ -6,6 +6,23 @@ Santas can also **ask the person they drew questions by email**, without giving 
 
 It uses only Python's standard library and runs as one small Docker container. It needs a [Mailtrap](https://mailtrap.io) account to send email.
 
+## What it looks like
+
+**The page.** You list everyone, add who can't draw whom, and draw. Afterwards the page shows the checks, each email's status and how each wish list is coming along, but never who drew whom.
+
+![After the draw: the question relay is on, every check passed, all six emails were sent, and one person with a single wish list idea has been reminded once](docs/screenshots/result.png)
+
+<details>
+<summary>The setup form</summary>
+
+![The setup form, filled in for a six-person exchange: the event's name, budget and date, everyone's name and email, three pairs who can't draw each other, two of last year's matches, and wish list reminders](docs/screenshots/setup.png)
+
+</details>
+
+**The emails.** Everything else happens by email. Each Santa learns their match, asks questions by replying, and gets their match's wish list as it fills in, without either side learning who the other is.
+
+![Three emails at phone width: Ann's match email naming Finn, with his wish list so far; Finn's wish list request, with examples of how to reply; and Finn's updated list arriving at Ann, with two new ideas marked and one over the budget](docs/screenshots/emails.png)
+
 ## Run it with Docker
 
 The relay has to keep running for as long as people might ask questions, so run it somewhere that stays on, like a home server.
@@ -178,3 +195,4 @@ The page lists each person's email status. **Retry** sends the same match again,
 | `Dockerfile`, `compose.yaml` | The container image, and running it with Docker Compose |
 | `.env.example` | Every setting, to copy to `.env` |
 | `.github/workflows/docker.yml` | Runs the tests, then builds the image and publishes it to `ghcr.io` on each push to `main` |
+| `docs/screenshots/` | The pictures above, made with sample names and no email sent |
