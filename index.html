@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa</title>
+<style>
+  :root {
+    --bg: #f5f0e8; --card: #fffdf9; --ink: #2a2622; --muted: #6f675e; --line: #e3dbce; --field: #fff;
+    --red: #a8233a; --on-red: #fff; --green: #1f6a4c; --amber: #8a5a00;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161412; --card: #201d1a; --ink: #efe9e1; --muted: #a39a8f; --line: #37312b; --field: #1a1715;
+      --red: #e0607a; --on-red: #1a0b0f; --green: #6fc39d; --amber: #e2b45a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 36px 20px 72px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+           margin-bottom: 24px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 36px; line-height: 1.1; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
+       margin: 0 0 14px; font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+            margin-bottom: 16px; }
+  .mode { font-size: 13px; padding: 4px 11px; border-radius: 999px; border: 1px solid currentColor;
+          white-space: nowrap; }
+  .mode.dry_run { color: var(--muted); }
+  .mode.sandbox { color: var(--amber); }
+  .mode.live { color: var(--red); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, textarea, select { width: 100%; font: inherit; color: inherit; background: var(--field);
+                            border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--green); outline-offset: -1px; }
+  .fields { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: 12px; margin-bottom: 12px; }
+  .person { display: grid; grid-template-columns: 1fr 1.3fr 1.6fr auto; gap: 8px; margin-bottom: 8px; }
+  .rule { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center;
+          margin-bottom: 8px; }
+  .rule span { color: var(--muted); font-size: 14px; }
+  .ly { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center;
+        margin-bottom: 8px; max-width: 560px; }
+  .ly span { overflow-wrap: anywhere; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+           background: transparent; color: inherit; padding: 7px 14px; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.icon { padding: 6px 11px; color: var(--muted); }
+  button.primary { background: var(--red); color: var(--on-red); border-color: transparent; font-weight: 600;
+                   font-size: 17px; padding: 12px 22px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .hint:last-child { margin-bottom: 0; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .problems { margin: 14px 0 0; padding: 12px 14px 12px 32px; border-radius: 8px; color: var(--red);
+              border: 1px solid currentColor; }
+  .problems:empty { display: none; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  details[open] summary { margin-bottom: 12px; }
+  .subject { font-size: 14px; margin: 0 0 8px; }
+  iframe { width: 100%; height: 360px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf9; }
+  .checks { margin: 0 0 14px; padding-left: 20px; }
+  .checks li::marker { content: "\2713  "; color: var(--green); }
+  .outcome { font-weight: 600; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 500; padding: 6px 8px 6px 0;
+       border-bottom: 1px solid var(--line); }
+  td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.email { color: var(--muted); word-break: break-all; }
+  .sent { color: var(--green); }
+  .failed { color: var(--red); }
+  .dry_run { color: var(--muted); }
+  td button { padding: 3px 10px; font-size: 14px; }
+  #results { display: none; }
+  .relay { display: flex; gap: 10px; align-items: baseline; }
+  .relay .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none;
+                transform: translateY(-1px); }
+  .relay.on .dot { background: var(--green); }
+  .relay.error .dot { background: var(--red); }
+  .relay.waiting .dot, .relay.no_codes .dot { background: var(--amber); }
+  .relay p { margin: 0; }
+  .relay .sub { color: var(--muted); font-size: 14px; }
+  .meta { color: var(--muted); font-size: 14px; margin: -6px 0 14px; }
+  label.check { display: flex; gap: 10px; align-items: center; font-size: 16px; color: var(--ink); margin-bottom: 10px; }
+  label.check input { width: auto; margin: 0; }
+  .wish-fields { line-height: 2.4; margin-bottom: 10px; }
+  .wish-fields input { width: 4.2em; display: inline-block; padding: 4px 6px; margin: 0 4px; text-align: center; }
+  .wish-off { opacity: .55; }
+  td.wishes { color: var(--muted); font-size: 14px; }
+  td.wishes.short { color: var(--amber); }
+  @media (max-width: 620px) {
+    main { padding-top: 24px; }
+    .fields { grid-template-columns: 1fr 1fr; }
+    .fields .wide { grid-column: 1 / -1; }
+    .person { grid-template-columns: 1fr auto; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .person .email, .person .ideas { grid-column: 1 / -1; }
+    .person .remove { grid-column: 2; grid-row: 1; }
+    .rule { grid-template-columns: 1fr auto; }
+    .rule span { display: none; }
+    .rule select:nth-of-type(2) { grid-column: 1; }
+    .rule .remove { grid-column: 2; grid-row: 1; }
+    td.email, th.email-h { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Secret Santa</h1>
+    <span id="mode" class="mode dry_run">Checking…</span>
+  </header>
+
+  <section>
+    <h2>The exchange</h2>
+    <div class="fields">
+      <div class="wide"><label for="ev-name">Name</label><input id="ev-name" data-event="name" maxlength="120"></div>
+      <div><label for="ev-budget">Budget</label><input id="ev-budget" data-event="budget" placeholder="$25" maxlength="60"></div>
+      <div><label for="ev-date">Exchange date</label><input id="ev-date" data-event="date" placeholder="Dec 20" maxlength="60"></div>
+    </div>
+    <label for="ev-note">Note for everyone (optional)</label>
+    <textarea id="ev-note" data-event="note" maxlength="2000" placeholder="Bring it wrapped, no names on the tag."></textarea>
+  </section>
+
+  <section>
+    <h2>People <span id="count"></span></h2>
+    <div id="people"></div>
+    <div class="row"><button type="button" id="add-person">Add a person</button></div>
+  </section>
+
+  <section>
+    <h2>Who can't draw each other</h2>
+    <p class="hint">Couples or housemates, say. A rule works both ways.</p>
+    <div id="rules"></div>
+    <div class="row"><button type="button" id="add-rule">Add a rule</button></div>
+  </section>
+
+  <section>
+    <h2>Last year</h2>
+    <p class="hint">So nobody gets the same person two years running. Leave anyone blank you don't know. It works one way: if Ann had Ben, Ben can still draw Ann.</p>
+    <div id="last-year"></div>
+  </section>
+
+  <section id="wish-box">
+    <h2>Wish lists</h2>
+    <label class="check"><input type="checkbox" id="wish-on"> Ask everyone for a wish list by email</label>
+    <p class="hint">Along with their match, each person gets an email asking for gift ideas. They reply with ideas, one per line, and can send more any time. Each Santa gets their match's list as it fills in; nobody else sees it.</p>
+    <div class="wish-fields" id="wish-fields">
+      Remind anyone with fewer than<input type="number" id="wish-min" min="0" max="20" aria-label="Fewest ideas">ideas,
+      every<input type="number" id="wish-every" min="1" max="14" aria-label="Days between reminders">days,
+      up to<input type="number" id="wish-max" min="0" max="10" aria-label="Most reminders">times.
+    </div>
+    <p class="hint" id="wish-hint"></p>
+  </section>
+
+  <section>
+    <details id="preview-box">
+      <summary>Preview the email (with sample names)</summary>
+      <p class="subject" id="preview-subject"></p>
+      <iframe id="preview" sandbox title="Email preview"></iframe>
+    </details>
+  </section>
+
+  <section>
+    <div class="row">
+      <button type="button" class="primary" id="draw">Draw names</button>
+      <button type="button" id="reset">Start over</button>
+    </div>
+    <ul class="problems" id="problems"></ul>
+    <p class="hint" id="mode-hint" style="margin-top:14px"></p>
+  </section>
+
+  <section>
+    <h2>Questions by email</h2>
+    <div class="relay" id="relay"><span class="dot"></span><div><p id="relay-line">Checking…</p><p class="sub" id="relay-sub"></p></div></div>
+  </section>
+
+  <section id="results">
+    <h2>Result</h2>
+    <p class="meta" id="drawn"></p>
+    <ul class="checks" id="checks"></ul>
+    <p class="outcome" id="outcome"></p>
+    <table>
+      <thead><tr><th>Name</th><th class="email-h">Email</th><th>Email status</th><th id="wish-h">Wish list</th><th></th></tr></thead>
+      <tbody id="result-rows"></tbody>
+    </table>
+    <div class="row" style="margin-top:14px">
+      <button type="button" id="retry">Retry the failed ones</button>
+      <button type="button" id="remind">Remind now</button>
+      <button type="button" id="forget">Forget this draw</button>
+    </div>
+    <p class="hint" style="margin-top:14px" id="keep-hint"></p>
+  </section>
+</main>
+
+<script>
+  const KEY = "secret-santa-v1";
+  const $ = (s) => document.querySelector(s);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const blank = () => ({ id: uid(), name: "", email: "", ideas: "", lastYear: "" });
+
+  const WISH = { on: true, min: 3, every_days: 3, max_reminders: 3 };  // before load(), which uses it
+  let state = load();
+  let status = { mode: "dry_run", label: "" };
+  let draw = null; // { draw_id, mode, checks, results, created? }
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.people) && Array.isArray(s.exclusions) && s.event) {
+        s.wish = { ...WISH, ...(s.wish || {}) };
+        return s;
+      }
+    } catch (_) {}
+    return { event: { name: "Secret Santa", budget: "", date: "", note: "" },
+             people: [blank(), blank(), blank()], exclusions: [], wish: { ...WISH } };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "value" || k === "textContent") node[k] = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+    node.append(...children);
+    return node;
+  }
+
+  // ---- the exchange ----
+  document.querySelectorAll("[data-event]").forEach((input) => {
+    const key = input.dataset.event;
+    input.value = state.event[key] || "";
+    input.addEventListener("input", () => { state.event[key] = input.value; save(); schedulePreview(); });
+  });
+
+  // ---- people ----
+  function renderPeople() {
+    const list = $("#people");
+    list.replaceChildren();
+    for (const p of state.people) {
+      const row = el("div", { class: "person" });
+      for (const [key, label, type] of [["name", "Name", "text"], ["email", "Email", "email"],
+                                        ["ideas", "Gift ideas (optional)", "text"]]) {
+        row.append(el("input", {
+          class: key, type, placeholder: label, "aria-label": label, value: p[key], autocomplete: "off",
+          maxlength: key === "ideas" ? "500" : key === "email" ? "200" : "80",
+          oninput: (e) => {
+            p[key] = e.target.value; save();
+            if (key === "name") { renderRules(); renderLastYear(); renderCount(); }
+          },
+        }));
+      }
+      row.append(el("button", {
+        class: "icon remove", type: "button", title: "Remove", "aria-label": "Remove this person",
+        onclick: () => {
+          state.people = state.people.filter((x) => x !== p);
+          state.exclusions = state.exclusions.filter((r) => r.a !== p.id && r.b !== p.id);
+          for (const q of state.people) if (q.lastYear === p.id) q.lastYear = "";
+          save(); renderPeople(); renderRules();
+        },
+      }, "✕"));
+      list.append(row);
+    }
+    renderCount();
+    renderLastYear();
+  }
+  function renderCount() {
+    const n = state.people.filter((p) => p.name.trim()).length;
+    $("#count").textContent = n ? `· ${n}` : "";
+  }
+  $("#add-person").addEventListener("click", () => {
+    state.people.push(blank()); save(); renderPeople();
+    const inputs = document.querySelectorAll("#people .name");
+    inputs[inputs.length - 1].focus();
+  });
+
+  // ---- rules ----
+  function renderRules() {
+    const list = $("#rules");
+    list.replaceChildren();
+    const named = state.people.filter((p) => p.name.trim());
+    for (const r of state.exclusions) {
+      const pick = (side) => {
+        const select = el("select", { "aria-label": side === "a" ? "First person" : "Second person",
+                                      onchange: (e) => { r[side] = e.target.value; save(); } },
+                          el("option", { value: "" }, "Choose…"));
+        for (const p of named) select.append(el("option", { value: p.id }, p.name.trim()));
+        select.value = named.some((p) => p.id === r[side]) ? r[side] : "";
+        return select;
+      };
+      list.append(el("div", { class: "rule" }, pick("a"), el("span", {}, "and"), pick("b"),
+        el("button", { class: "icon remove", type: "button", title: "Remove", "aria-label": "Remove this rule",
+                       onclick: () => { state.exclusions = state.exclusions.filter((x) => x !== r); save(); renderRules(); } },
+           "✕")));
+    }
+  }
+  $("#add-rule").addEventListener("click", () => { state.exclusions.push({ id: uid(), a: "", b: "" }); save(); renderRules(); });
+
+  // ---- last year ----
+  function renderLastYear() {
+    const list = $("#last-year");
+    list.replaceChildren();
+    const named = state.people.filter((p) => p.name.trim());
+    if (!named.length) return list.append(el("p", { class: "hint" }, "Add people first."));
+    for (const p of named) {
+      const select = el("select", { "aria-label": `Who ${p.name.trim()} had last year`,
+                                    onchange: (e) => { p.lastYear = e.target.value; save(); } },
+                        el("option", { value: "" }, "—"));
+      for (const q of named) if (q !== p) select.append(el("option", { value: q.id }, q.name.trim()));
+      select.value = named.some((q) => q !== p && q.id === p.lastYear) ? p.lastYear : "";
+      list.append(el("div", { class: "ly" }, el("span", {}, `${p.name.trim()} had`), select));
+    }
+  }
+
+  // ---- wish lists ----
+  const wishInputs = { on: $("#wish-on"), min: $("#wish-min"), every_days: $("#wish-every"), max_reminders: $("#wish-max") };
+  function showWish(w) {
+    wishInputs.on.checked = !!w.on;
+    for (const k of ["min", "every_days", "max_reminders"]) wishInputs[k].value = w[k];
+  }
+  function readWish() {
+    const num = (k) => Number(wishInputs[k].value);
+    return { on: wishInputs.on.checked, min: num("min"), every_days: num("every_days"), max_reminders: num("max_reminders") };
+  }
+  let wishTimer = null;
+  for (const input of Object.values(wishInputs)) {
+    input.addEventListener("change", () => {
+      state.wish = readWish(); save(); renderWishHint(); schedulePreview();
+      const saved = status.active && status.active.relay;
+      if (!saved) return;
+      clearTimeout(wishTimer);
+      wishTimer = setTimeout(async () => {
+        const res = await post("/api/wish-settings", { draw_id: status.active.draw_id, wish: state.wish });
+        if (!res.ok) return showProblems(res.problems);
+        await loadStatus();
+        if (draw && status.active && draw.draw_id === status.active.draw_id) { draw = status.active; renderResults(); }
+      }, 500);
+    });
+  }
+  function renderWishHint() {
+    const r = (status.relay || {}).state;
+    const relayOn = r && !["off", "dry_run"].includes(r);
+    const saved = status.active && status.active.relay;
+    const usable = relayOn && (!status.active || saved);
+    $("#wish-box").classList.toggle("wish-off", !usable);
+    for (const input of Object.values(wishInputs)) input.disabled = !usable;
+    $("#wish-fields").classList.toggle("wish-off", !wishInputs.on.checked);
+    $("#wish-hint").textContent = !relayOn ? "Wish lists need the question relay (see Questions by email below)."
+      : status.active && !saved ? "The saved draw went out without the relay, so it can't take wish lists."
+      : saved ? "Changes apply to the saved draw right away. Set the number to 0 for no reminders."
+      : "Reminders go out during the day. Set the number to 0 for no reminders.";
+  }
+
+  // ---- talking to the app ----
+  async function post(path, body) {
+    let res;
+    try {
+      res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch (_) {
+      return { ok: false, problems: ["Couldn't reach the app. Is it still running?"] };
+    }
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { ok: true, ...data } : { ok: false, problems: data.problems || [`The app answered ${res.status}.`] };
+  }
+
+  function showProblems(problems) {
+    $("#problems").replaceChildren(...(problems || []).map((p) => el("li", {}, p)));
+  }
+
+  function payload() {
+    const nameOf = Object.fromEntries(state.people.map((p) => [p.id, p.name.trim()]));
+    const half = state.exclusions.filter((r) => !!nameOf[r.a] !== !!nameOf[r.b]);
+    return {
+      half,
+      body: {
+        event: state.event,
+        people: state.people.filter((p) => p.name.trim() || p.email.trim() || p.ideas.trim())
+                            .map(({ name, email, ideas }) => ({ name, email, ideas })),
+        exclusions: state.exclusions.filter((r) => nameOf[r.a] && nameOf[r.b]).map((r) => [nameOf[r.a], nameOf[r.b]]),
+        last_year: state.people.filter((p) => nameOf[p.id] && p.lastYear && p.lastYear !== p.id && nameOf[p.lastYear])
+                               .map((p) => [nameOf[p.id], nameOf[p.lastYear]]),
+        wish: state.wish,
+      },
+    };
+  }
+
+  async function loadStatus(first = false) {
+    try {
+      const res = await fetch("/api/status");
+      if (res.ok) status = await res.json();
+    } catch (_) {}
+    const badge = $("#mode");
+    badge.className = `mode ${status.mode}`;
+    badge.textContent = { dry_run: "Dry run", sandbox: "Mailtrap test inbox", live: "Live email" }[status.mode] || "Offline";
+    $("#draw").textContent = {
+      dry_run: "Draw names (dry run)", sandbox: "Draw and send to the test inbox", live: "Draw and email everyone",
+    }[status.mode] || "Draw names";
+    const hint = $("#mode-hint");
+    hint.replaceChildren();
+    if (status.mode === "dry_run") {
+      hint.append("Dry run: the app draws and checks the names but sends nothing. To send, set ");
+      (status.missing || []).forEach((v, i) => { if (i) hint.append(" and "); hint.append(el("code", {}, v)); });
+      hint.append(", then restart the app.");
+    } else if (status.mode === "sandbox") {
+      hint.append(`Emails go to Mailtrap test inbox ${status.inbox_id}, not to anyone. Unset `,
+                  el("code", {}, "MAILTRAP_INBOX_ID"), " and restart for the real send.");
+    } else if (status.mode === "live") {
+      hint.append(`Real emails, sent from ${status.from_email}.`);
+    }
+    renderRelay();
+    if (status.active && status.active.relay) showWish(status.active.wish);
+    renderWishHint();
+    if (first && status.active && !draw) { draw = status.active; renderResults(); }
+    else if (draw && status.active && draw.draw_id === status.active.draw_id
+             && JSON.stringify(draw.lists) !== JSON.stringify(status.active.lists)) {
+      draw = { ...draw, lists: status.active.lists, wish: status.active.wish }; renderResults();
+    }
+  }
+
+  function ago(seconds) {
+    const s = Math.max(0, Math.round(Date.now() / 1000 - seconds));
+    if (s < 90) return "just now";
+    if (s < 5400) return `${Math.round(s / 60)} minutes ago`;
+    return `${Math.round(s / 3600)} hours ago`;
+  }
+
+  function renderRelay() {
+    const r = status.relay || { state: "off", missing: [] };
+    const box = $("#relay"), line = $("#relay-line"), sub = $("#relay-sub");
+    box.className = `relay ${r.state}`;
+    line.replaceChildren();
+    sub.replaceChildren();
+    const c = r.counts || {};
+    const tally = [["question", "question", "questions"], ["answer", "answer", "answers"],
+                   ["wish", "wish list update", "wish list updates"], ["reminder", "reminder", "reminders"],
+                   ["held", "held back", "held back"], ["failed", "couldn't be sent", "couldn't be sent"]]
+      .filter(([k]) => c[k]).map(([k, one, many]) => `${c[k]} ${c[k] === 1 ? one : many}`);
+    if (r.state === "off") {
+      line.append("Off. Each Santa can only read their match email.");
+      sub.append("To let Santas ask questions by replying, set ");
+      (r.missing || []).forEach((v, i) => { if (i) sub.append(", "); sub.append(el("code", {}, v)); });
+      sub.append(", then restart the app. Draw after that: only emails sent with the relay on can be replied to.");
+    } else if (r.state === "dry_run") {
+      line.append("Off during a dry run.");
+    } else if (r.state === "waiting") {
+      line.append("Ready. The next draw's emails will invite questions.");
+      sub.append(`Santas reply to their match email; the app passes questions and answers on through ${r.address}, without names.`);
+    } else if (r.state === "no_codes") {
+      line.append("This draw went out before the relay was on, so its emails can't be replied to.");
+      sub.append("A new draw would include it, but gives everyone a new match.");
+    } else {
+      line.append(r.state === "error" ? `Having trouble: ${r.last_error}` : "On. Santas can reply to their match email with a question.");
+      const bits = [];
+      if (r.last_poll) bits.push(`Checked ${ago(r.last_poll)}`);
+      bits.push(tally.length ? `${tally.join(", ")} so far` : "Nothing passed on yet");
+      sub.append(`${bits.join(". ")}. Replies go to ${r.address}.`);
+    }
+  }
+
+  // ---- drawing ----
+  $("#draw").addEventListener("click", async () => {
+    const { body, half } = payload();
+    if (half.length) return showProblems(["A rule has only one person picked. Pick both, or remove it."]);
+    const n = body.people.length;
+    const replacing = status.mode !== "dry_run" && !!status.active;
+    if (status.mode === "live" || replacing) {
+      const again = replacing ? " This replaces the saved draw: everyone gets a new, different match, and questions about the old one stop working."
+                              : draw ? " You already drew once: everyone gets a new, different match." : "";
+      const verb = status.mode === "live" ? `Email all ${n} people their match now?` : `Send all ${n} matches to the test inbox?`;
+      if (!confirm(`${verb}${again}`)) return;
+      if (replacing) body.replace = true;
+    }
+    showProblems([]);
+    const button = $("#draw");
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = status.mode === "dry_run" ? "Drawing…" : `Sending ${n} emails…`;
+    const res = await post("/api/draw", body);
+    button.disabled = false;
+    button.textContent = label;
+    if (!res.ok) { loadStatus(); return showProblems(res.problems); }
+    draw = res;
+    await loadStatus();
+    if (status.active && status.active.draw_id === res.draw_id) draw = status.active;
+    renderResults();
+    $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  async function resend(names) {
+    const res = await post("/api/resend", { draw_id: draw.draw_id, names });
+    if (!res.ok) return showProblems(res.problems);
+    for (const row of res.results) {
+      const i = draw.results.findIndex((r) => r.name === row.name);
+      if (i >= 0) draw.results[i] = row;
+    }
+    renderResults();
+  }
+
+  $("#forget").addEventListener("click", async () => {
+    if (!confirm("Forget this draw? The matches are deleted from the app, Santas can't send questions any more, and nobody can be sent their match again. Do this once the exchange is over.")) return;
+    const res = await post("/api/forget", { draw_id: draw.draw_id });
+    if (!res.ok) return showProblems(res.problems);
+    draw = null;
+    $("#results").style.display = "none";
+    loadStatus();
+  });
+
+  function renderResults() {
+    $("#results").style.display = "block";
+    const saved = status.active && status.active.draw_id === draw.draw_id;
+    $("#drawn").textContent = saved ? `Drawn ${new Date(draw.created * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} for ${draw.event_name}` : "";
+    $("#forget").style.display = saved ? "" : "none";
+    $("#keep-hint").textContent = saved
+      ? "Nobody here sees the matches, you included. The app saves them, scrambled, so it can pass questions on and send an email again, even after a restart. Forget this draw once the exchange is over."
+      : "Nobody here sees the matches, you included. A dry run isn't saved: drawing for real gives everyone new matches.";
+    $("#checks").replaceChildren(...(draw.checks || []).map((c) => el("li", {}, c)));
+    const rows = draw.results;
+    const wishing = !!(draw.wish && draw.wish.on && draw.lists);
+    const failed = rows.filter((r) => r.status === "failed");
+    const sent = rows.filter((r) => r.status === "sent").length;
+    $("#outcome").textContent = draw.mode === "dry_run"
+      ? "Dry run: no emails were sent."
+      : failed.length ? `Sent ${sent} of ${rows.length}. ${failed.length} failed.`
+                      : `Sent all ${rows.length}${draw.mode === "sandbox" ? " to the Mailtrap test inbox" : ""}.`;
+    $("#outcome").className = `outcome ${failed.length ? "failed" : ""}`;
+    $("#result-rows").replaceChildren(...rows.map((r) => {
+      const statusText = { sent: "Sent", dry_run: "Would send", failed: `Failed: ${r.error || ""}` }[r.status];
+      const action = draw.mode === "dry_run" ? "" : el("button", {
+        type: "button", onclick: (e) => { e.target.disabled = true; e.target.textContent = "Sending…"; resend([r.name]); },
+      }, r.status === "failed" ? "Retry" : "Send again");
+      const wl = wishing ? (draw.lists || {})[r.name] || { ideas: 0, reminded: 0 } : null;
+      const wishText = !wl ? "" : `${wl.ideas ? `${wl.ideas} idea${wl.ideas === 1 ? "" : "s"}` : "None yet"}` +
+                                  (wl.reminded ? ` · reminded ${wl.reminded}×` : "");
+      return el("tr", {}, el("td", {}, r.name), el("td", { class: "email" }, r.email),
+                el("td", { class: r.status }, statusText),
+                el("td", { class: `wishes ${wl && wl.ideas < draw.wish.min ? "short" : ""}`, style: wishing ? "" : "display:none" }, wishText),
+                el("td", {}, action));
+    }));
+    $("#wish-h").style.display = wishing ? "" : "none";
+    const short = wishing ? rows.filter((r) => ((draw.lists || {})[r.name] || { ideas: 0 }).ideas < draw.wish.min) : [];
+    const remind = $("#remind");
+    remind.style.display = short.length && draw.wish.min ? "" : "none";
+    remind.textContent = `Remind the ${short.length === 1 ? "1 person" : `${short.length} people`} under ${draw.wish.min} now`;
+    remind.disabled = false;
+    remind.onclick = async () => {
+      if (!confirm(`Email ${short.length === 1 ? "1 person" : `${short.length} people`} a reminder to add to their wish list?`)) return;
+      remind.disabled = true; remind.textContent = "Sending…";
+      const res = await post("/api/remind", { draw_id: draw.draw_id });
+      if (!res.ok) { showProblems(res.problems); }
+      else if (res.failed.length) showProblems([`Couldn't remind ${res.failed.join(", ")}. The relay status below says why.`]);
+      await loadStatus();
+      if (status.active && draw.draw_id === status.active.draw_id) draw = status.active;
+      renderResults();
+    };
+    const retry = $("#retry");
+    retry.style.display = failed.length ? "" : "none";
+    retry.textContent = failed.length === 1 ? "Retry the 1 that failed" : `Retry the ${failed.length} that failed`;
+    retry.onclick = () => { retry.disabled = true; resend(failed.map((r) => r.name)).finally(() => (retry.disabled = false)); };
+  }
+
+  // ---- preview ----
+  let previewTimer = null;
+  function schedulePreview() {
+    if (!$("#preview-box").open) return;
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(showPreview, 350);
+  }
+  async function showPreview() {
+    const res = await post("/api/preview", { event: state.event, wish: state.wish });
+    if (!res.ok) return;
+    $("#preview-subject").textContent = `Subject: ${res.subject}`;
+    $("#preview").srcdoc = `<body style="margin:0;background:#fffdf9">${res.html}</body>`;
+  }
+  $("#preview-box").addEventListener("toggle", () => { if ($("#preview-box").open) showPreview(); });
+
+  // ---- start over ----
+  $("#reset").addEventListener("click", () => {
+    if (!confirm("Clear the exchange, everyone in it and the rules? A saved draw stays until you forget it.")) return;
+    localStorage.removeItem(KEY);
+    state = load();
+    document.querySelectorAll("[data-event]").forEach((i) => (i.value = state.event[i.dataset.event] || ""));
+    draw = status.active || null;
+    if (draw) renderResults(); else $("#results").style.display = "none";
+    showWish(status.active && status.active.relay ? status.active.wish : state.wish);
+    renderWishHint();
+    showProblems([]);
+    renderPeople(); renderRules();
+  });
+
+  showWish(state.wish);
+  renderPeople();
+  renderRules();
+  loadStatus(true);
+  setInterval(() => { if (!document.hidden) loadStatus(); }, 30000);
+</script>
+</body>
+</html>

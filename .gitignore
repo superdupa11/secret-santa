@@ -1,0 +1,14 @@
+# Mailtrap keys and the admin password: never commit
+.env
+.env.*
+*.env
+*.bak-*
+
+# This server's address, folder and time zone, for deploy-unraid.sh
+deploy.local
+
+# Saved draws (scrambled, but still private)
+data/
+
+__pycache__/
+.DS_Store
